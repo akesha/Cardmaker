@@ -1149,7 +1149,50 @@
           this.activeNodes.push(osc1, osc2);
         },
 
+                // Plays the recorded track for a song (songs/<id>.mp3). If the file is
+        // missing or cannot play, it falls back to the original chime version.
         play(songId, { loop = true, mode = 'card' } = {}) {
+          this.stop();
+          if (!songId || songId === 'none' || !SONGS[songId]) {
+            updateMusicBarUI();
+            return;
+          }
+
+          const audio = new Audio('songs/' + songId + '.mp3');
+          const playSeconds = mode === 'preview' ? 12 : 25;
+          const useChimes = () => {
+            if (this.audio !== audio) return;   // already stopped or replaced
+            this.audio = null;
+            this.playChimes(songId, { loop, mode });
+          };
+
+          this.audio = audio;
+          this.isPlaying = true;
+          this.mode = mode;
+          audio.volume = 0.8;
+          audio.addEventListener('error', useChimes, { once: true });
+          audio.addEventListener('ended', () => { if (this.audio === audio) this.stop(); }, { once: true });
+          const started = audio.play();
+          if (started && started.catch) started.catch(useChimes);
+
+          this.timers.push(setTimeout(() => this.fadeOut(audio), playSeconds * 1000));
+          updateMusicBarUI();
+        },
+
+        // Lowers the volume in 16 small steps (about 1.6 seconds), then stops.
+        fadeOut(audio) {
+          let stepsLeft = 16;
+          const step = () => {
+            if (this.audio !== audio) return;
+            if (stepsLeft <= 0) { this.stop(); return; }
+            stepsLeft -= 1;
+            audio.volume = 0.8 * (stepsLeft / 16);
+            this.timers.push(setTimeout(step, 100));
+          };
+          step();
+        },
+
+        playChimes(songId, { loop = true, mode = 'card' } = {}) {
           this.stop();
           if (!songId || songId === 'none' || !SONGS[songId]) {
             updateMusicBarUI();
@@ -1205,6 +1248,7 @@
           this.mode = null;
           this.timers.forEach((t) => clearTimeout(t));
           this.timers = [];
+                    if (this.audio) { this.audio.pause(); this.audio = null; }
 
           if (this.master && this.ctx) {
             try {
