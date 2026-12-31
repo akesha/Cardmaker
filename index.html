@@ -759,6 +759,8 @@
       to { transform: translateY(-4px) rotate(8deg); }
     }
 
+    .color-picker-row { margin-top: 10px; padding-top: 0; border-top: 0; }
+
     /* --- Three-draft picker --- */
     .draft-picker { display: none; width: 100%; margin-bottom: 14px; text-align: center; }
     .draft-picker.visible { display: block; animation: popIn 0.3s ease; }
@@ -791,7 +793,7 @@
       .svg-panel { box-shadow: none !important; border: 1.5px solid #aaa !important; }
     }
   </style>
-  <link rel="stylesheet" href="studio-theme.css?v=2">
+  <link rel="stylesheet" href="studio-theme.css?v=3">
 <script src="studio-entrance.js"></script>
 </head>
 <body>
@@ -842,6 +844,16 @@
           <option value="none">🔇 No song (Silent)</option>
         </select>
         <button type="button" class="btn-mini" id="previewSongBtn">▶ Preview</button>
+      </div>
+
+      <div class="song-picker-row color-picker-row">
+        <label class="song-label" for="colorSelect">🎨 <strong>Colors:</strong></label>
+        <select id="colorSelect" class="song-select">
+          <option value="auto">✨ Surprise me (helpers choose)</option>
+          <option value="pickPink">🌸 Pink</option>
+          <option value="pickBlue">💙 Blue</option>
+          <option value="pickGreen">🌿 Green &amp; yellow</option>
+        </select>
       </div>
 
       <div class="chips-row">
@@ -1001,6 +1013,15 @@
                   <option value="none">🔇 No song (Silent)</option>
                 </select>
               </div>
+              <div class="field-group">
+                <label for="editColor">Colors</label>
+                <select id="editColor">
+                  <option value="auto">✨ Surprise me (helpers choose)</option>
+                  <option value="pickPink">🌸 Pink</option>
+                  <option value="pickBlue">💙 Blue</option>
+                  <option value="pickGreen">🌿 Green &amp; yellow</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -1055,6 +1076,7 @@
         isOpen: false,
         selectedSong: 'birthday',
         spec: null,
+        colorChoice: 'auto', // 'auto' or a PALETTES key picked in the Colors menu
         drafts: [],       // the three finished cards to choose from
         draftIndex: 0,    // which draft is on the stage
         logs: [],
@@ -1790,8 +1812,19 @@
         botanical:     { name: 'Pastel Meadow',   paper: '#fcfdf7', primary: '#ffd6a5', secondary: '#caffbf', accent: '#fdffb6', ink: '#243b40' },
         cozyWarm:      { name: 'Peach & Cream',   paper: '#fffbf2', primary: '#ffb5a7', secondary: '#fde68a', accent: '#ffd6a5', ink: '#352628' },
         celebration:   { name: 'Lilac Party',     paper: '#fffdf9', primary: '#e2cfea', secondary: '#bde0fe', accent: '#fff3b0', ink: '#242638' },
-        skyBright:     { name: 'Cotton Candy',    paper: '#fbfdff', primary: '#ffccd5', secondary: '#a8dadc', accent: '#fde68a', ink: '#242638' }
+        skyBright:     { name: 'Cotton Candy',    paper: '#fbfdff', primary: '#ffccd5', secondary: '#a8dadc', accent: '#fde68a', ink: '#242638' },
+        // The three sets a visitor can ask for by name in the Colors menu.
+        // "secondary" is the main fill on most drawings (the teddy's fur, for
+        // example), so it carries the color the set is named for.
+        pickPink:      { name: 'Pink',            paper: '#fffafb', primary: '#ff9ebb', secondary: '#ffc8dd', accent: '#ffe5ec', ink: '#3a2a33' },
+        pickBlue:      { name: 'Blue',            paper: '#fafdff', primary: '#8ecae6', secondary: '#bde0fe', accent: '#e0f2ff', ink: '#22304a' },
+        pickGreen:     { name: 'Green & Yellow',  paper: '#fdfef6', primary: '#fde68a', secondary: '#caffbf', accent: '#fdffb6', ink: '#243b40' }
       };
+
+      // 'auto' means the helpers choose. Any other value is a key in PALETTES.
+      function chosenPalette(fallback) {
+        return PALETTES[state.colorChoice] || fallback;
+      }
 
       const THEME_HERO_WHITELIST = {
         birthday: ['teddy', 'cake', 'cupcake', 'balloons', 'gift', 'partyhat'],
@@ -2027,7 +2060,8 @@
           companion,
           accents: [...edgeDecor, ...nonEdgeAccents],
           edgeDecor,
-          palette,
+          palette: chosenPalette(palette),
+          autoPalette: palette, // the helpers' own pick, kept for "Surprise me"
           badgeNumber: sig.numberFound || '1'
         };
       }
@@ -2148,6 +2182,7 @@
           hero: doodles.hero,
           accents: doodles.accents,
           palette: doodles.palette,
+          autoPalette: doodles.autoPalette || doodles.palette,
           badgeNumber: doodles.badgeNumber,
           layout: arrangement.layout,
           headlinePos: arrangement.headlinePos,
@@ -2159,7 +2194,10 @@
       function buildDraftSet(sig, words, doodles, arrangement, keepWordsAndDoodles) {
         const drafts = [specFromParts(words, doodles, arrangement)];
         const otherLayouts = Object.keys(LAYOUT_NAMES).filter((l) => l !== arrangement.layout);
-        const sparePalettes = Object.values(PALETTES)
+        // The helpers only choose among their own six sets. The three named
+        // sets (Pink, Blue, Green & Yellow) appear only when a visitor asks.
+        const helperSets = Object.keys(PALETTES).filter((k) => !k.startsWith('pick')).map((k) => PALETTES[k]);
+        const sparePalettes = helperSets
           .filter((pal) => pal.name !== doodles.palette.name)
           .sort(() => Math.random() - 0.5);
 
@@ -2168,7 +2206,8 @@
           for (let attempt = 0; attempt < 8 && !chosen; attempt++) {
             const w = keepWordsAndDoodles ? words : { ...getCleanWords(sig) };
             const d = keepWordsAndDoodles ? { ...doodles } : { ...getCleanDoodles(sig) };
-            d.palette = sparePalettes[i % sparePalettes.length] || doodles.palette;
+            d.autoPalette = sparePalettes[i % sparePalettes.length] || doodles.palette;
+            d.palette = chosenPalette(d.autoPalette);
             const arr = buildCleanArrangement(sig, w, d, layout);
             if (!auditDraftWithChris(sig, w, d, arr).ok) continue;
             // Early tries hold out for a drawing or headline the other drafts
@@ -2178,7 +2217,8 @@
           }
           if (!chosen) {
             // Safety net: the approved words and drawings in the new layout.
-            const d = { ...doodles, palette: sparePalettes[i % sparePalettes.length] || doodles.palette };
+            const auto = sparePalettes[i % sparePalettes.length] || doodles.palette;
+            const d = { ...doodles, autoPalette: auto, palette: chosenPalette(auto) };
             chosen = specFromParts(words, d, buildCleanArrangement(sig, words, d, layout));
           }
           drafts.push(chosen);
@@ -2697,7 +2737,8 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
             hero: DOODLES[liveData.hero] ? liveData.hero : 'star',
             companion: (liveData.companion && (DOODLES[liveData.companion] || liveData.companion === 'ageBadge')) ? liveData.companion : null,
             accents: ['star', 'confetti', 'heart'],
-            palette: PALETTES[liveData.palette] || PALETTES.sunnyBirthday,
+            palette: chosenPalette(PALETTES[liveData.palette] || PALETTES.sunnyBirthday),
+            autoPalette: PALETTES[liveData.palette] || PALETTES.sunnyBirthday,
             badgeNumber: sig.numberFound || '1',
             note: `Chose "${liveData.hero}" hero doodle in pastel markers.`
           } : runDoodlerDraft(sig, quirkPool.includes('off-theme-doodle') ? 'off-theme-doodle' : null);
@@ -2780,6 +2821,7 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
               doodles.companion = cleanD.companion;
               doodles.accents = cleanD.accents;
               doodles.palette = cleanD.palette;
+              doodles.autoPalette = cleanD.autoPalette;
               arrangement = buildCleanArrangement(sig, words, doodles, arrangement.layout);
               setAgentState(2, 'done', `Swapped to ${doodles.hero}${doodles.companion ? ' + ' + doodles.companion : ''}!`, 'Fixed');
               state.logs.push(`<strong>2. Doodle (Revision):</strong> ${escapeXml(verdict.fixLabel)}.`);
@@ -2854,6 +2896,7 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
         $('editInside').value = state.spec.inside;
         $('editSign').value = state.spec.signature;
         $('editSong').value = state.selectedSong;
+        $('editColor').value = state.colorChoice;
 
         $('notesBox').innerHTML = `
           <div><strong>Studio Transcript for "${escapeXml(state.prompt)}":</strong></div>
@@ -2913,6 +2956,18 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
           musicPlayer.stop();
         }
         renderCardStage(false);
+      }
+
+      // Changing the Colors menu recolors all three drafts right away.
+      // "Surprise me" puts back the colors the helpers chose for each draft.
+      function setColorChoice(choice) {
+        state.colorChoice = PALETTES[choice] ? choice : 'auto';
+        $('colorSelect').value = state.colorChoice;
+        $('editColor').value = state.colorChoice;
+        state.drafts.forEach((draft) => {
+          draft.palette = chosenPalette(draft.autoPalette || draft.palette);
+        });
+        if (state.spec) renderCardStage(false);
       }
 
       function setSelectedSong(songId) {
@@ -3013,6 +3068,14 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
 
       $('editSong').addEventListener('change', (e) => {
         setSelectedSong(e.target.value);
+      });
+
+      $('colorSelect').addEventListener('change', (e) => {
+        setColorChoice(e.target.value);
+      });
+
+      $('editColor').addEventListener('change', (e) => {
+        setColorChoice(e.target.value);
       });
 
       $('previewSongBtn').addEventListener('click', () => {
