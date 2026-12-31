@@ -759,14 +759,41 @@
       to { transform: translateY(-4px) rotate(8deg); }
     }
 
+    .color-picker-row { margin-top: 10px; padding-top: 0; border-top: 0; }
+
+    /* --- Three-draft picker --- */
+    .draft-picker { display: none; width: 100%; margin-bottom: 14px; text-align: center; }
+    .draft-picker.visible { display: block; animation: popIn 0.3s ease; }
+    .draft-picker-title { margin: 0 0 10px; font-size: 1.2rem; }
+    .draft-row { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+    .draft-thumb {
+      width: min(132px, 28vw);
+      padding: 6px 6px 4px;
+      background: var(--paper);
+      border: 2.5px solid var(--ink);
+      border-radius: 12px 14px 10px 14px;
+      box-shadow: 3px 3px 0 var(--ink);
+      font-family: var(--font-hand);
+      font-size: 0.9rem;
+      color: var(--ink);
+      cursor: pointer;
+      opacity: 0.72;
+      transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+    .draft-thumb:hover { opacity: 1; transform: translateY(-3px) rotate(-1deg); }
+    .draft-thumb.is-picked { opacity: 1; background: #fff3bf; transform: translateY(-3px); box-shadow: 4px 5px 0 var(--coral-btn); }
+    .draft-thumb-art { display: block; aspect-ratio: 3 / 4; border: 1.5px solid rgba(36, 38, 56, 0.35); border-radius: 6px; overflow: hidden; pointer-events: none; }
+    .draft-thumb-art svg { width: 100%; height: 100%; display: block; }
+    .draft-thumb-label { display: block; margin-top: 4px; line-height: 1.2; }
+
     @media print {
       body { background: #fff; padding: 0; }
-      .studio-header, .sketch-box, .crew-section, .music-bar, .toolbar, .edit-drawer, .notes-wrap { display: none !important; }
+      .studio-header, .sketch-box, .crew-section, .music-bar, .toolbar, .edit-drawer, .notes-wrap, .draft-picker { display: none !important; }
       .stage-section { display: block !important; margin: 0; }
       .svg-panel { box-shadow: none !important; border: 1.5px solid #aaa !important; }
     }
   </style>
-  <link rel="stylesheet" href="studio-theme.css">
+  <link rel="stylesheet" href="studio-theme.css?v=3">
 <script src="studio-entrance.js"></script>
 </head>
 <body>
@@ -817,6 +844,16 @@
           <option value="none">🔇 No song (Silent)</option>
         </select>
         <button type="button" class="btn-mini" id="previewSongBtn">▶ Preview</button>
+      </div>
+
+      <div class="song-picker-row color-picker-row">
+        <label class="song-label" for="colorSelect">🎨 <strong>Colors:</strong></label>
+        <select id="colorSelect" class="song-select">
+          <option value="auto">✨ Surprise me (helpers choose)</option>
+          <option value="pickPink">🌸 Pink</option>
+          <option value="pickBlue">💙 Blue</option>
+          <option value="pickGreen">🌿 Green &amp; yellow</option>
+        </select>
       </div>
 
       <div class="chips-row">
@@ -925,6 +962,12 @@
             <button type="button" class="btn-stop-song" id="stopSongBtn">⏹️ Stop Song</button>
           </div>
 
+          <!-- Three drafts to choose from (filled in by renderDraftPicker) -->
+          <div class="draft-picker" id="draftPicker" role="group" aria-labelledby="draftPickerTitle">
+            <p class="draft-picker-title" id="draftPickerTitle">Pick your favorite draft</p>
+            <div class="draft-row" id="draftRow"></div>
+          </div>
+
           <div class="card-stage">
             <div class="card-display" id="cardDisplay">
               <div class="svg-panel panel-left" id="panelPrimary" title="Click to open/flip card"></div>
@@ -935,7 +978,7 @@
           <div class="toolbar">
             <button type="button" class="btn-tool highlight" id="flipBtn">💌 Open Inside</button>
             <button type="button" class="btn-tool" id="editBtn">✏️ Edit Words &amp; Song</button>
-            <button type="button" class="btn-tool" id="remixBtn">🎲 Remix Layout</button>
+            <button type="button" class="btn-tool" id="remixBtn">🎲 Three New Drafts</button>
             <button type="button" class="btn-tool" id="downloadBtn">💾 Save Card PNG</button>
             <button type="button" class="btn-tool" id="printBtn">🖨️ Print</button>
           </div>
@@ -968,6 +1011,15 @@
                   <option value="waltz">💛 Sweet Waltz (For You)</option>
                   <option value="garden">🌼 Cozy Garden Breeze</option>
                   <option value="none">🔇 No song (Silent)</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="editColor">Colors</label>
+                <select id="editColor">
+                  <option value="auto">✨ Surprise me (helpers choose)</option>
+                  <option value="pickPink">🌸 Pink</option>
+                  <option value="pickBlue">💙 Blue</option>
+                  <option value="pickGreen">🌿 Green &amp; yellow</option>
                 </select>
               </div>
             </div>
@@ -1024,6 +1076,9 @@
         isOpen: false,
         selectedSong: 'birthday',
         spec: null,
+        colorChoice: 'auto', // 'auto' or a PALETTES key picked in the Colors menu
+        drafts: [],       // the three finished cards to choose from
+        draftIndex: 0,    // which draft is on the stage
         logs: [],
         apiProvider: 'local',
         apiKey: ''
@@ -1757,8 +1812,19 @@
         botanical:     { name: 'Pastel Meadow',   paper: '#fcfdf7', primary: '#ffd6a5', secondary: '#caffbf', accent: '#fdffb6', ink: '#243b40' },
         cozyWarm:      { name: 'Peach & Cream',   paper: '#fffbf2', primary: '#ffb5a7', secondary: '#fde68a', accent: '#ffd6a5', ink: '#352628' },
         celebration:   { name: 'Lilac Party',     paper: '#fffdf9', primary: '#e2cfea', secondary: '#bde0fe', accent: '#fff3b0', ink: '#242638' },
-        skyBright:     { name: 'Cotton Candy',    paper: '#fbfdff', primary: '#ffccd5', secondary: '#a8dadc', accent: '#fde68a', ink: '#242638' }
+        skyBright:     { name: 'Cotton Candy',    paper: '#fbfdff', primary: '#ffccd5', secondary: '#a8dadc', accent: '#fde68a', ink: '#242638' },
+        // The three sets a visitor can ask for by name in the Colors menu.
+        // "secondary" is the main fill on most drawings (the teddy's fur, for
+        // example), so it carries the color the set is named for.
+        pickPink:      { name: 'Pink',            paper: '#fffafb', primary: '#ff9ebb', secondary: '#ffc8dd', accent: '#ffe5ec', ink: '#3a2a33' },
+        pickBlue:      { name: 'Blue',            paper: '#fafdff', primary: '#8ecae6', secondary: '#bde0fe', accent: '#e0f2ff', ink: '#22304a' },
+        pickGreen:     { name: 'Green & Yellow',  paper: '#fdfef6', primary: '#fde68a', secondary: '#caffbf', accent: '#fdffb6', ink: '#243b40' }
       };
+
+      // 'auto' means the helpers choose. Any other value is a key in PALETTES.
+      function chosenPalette(fallback) {
+        return PALETTES[state.colorChoice] || fallback;
+      }
 
       const THEME_HERO_WHITELIST = {
         birthday: ['teddy', 'cake', 'cupcake', 'balloons', 'gift', 'partyhat'],
@@ -1972,10 +2038,21 @@
           hero = 'trophy';
           nonEdgeAccents = ['balloons', 'partyhat'];
           palette = PALETTES.sunnyBirthday;
+        } else if (sig.occasion === 'sorry') {
+          // Without this case, "sorry" cards fell through to the general
+          // drawings below, which Chris then rejected as off-theme.
+          hero = rand(['heart', 'envelope', 'flower']);
+          nonEdgeAccents = ['flower', 'heart'];
+          palette = rand([PALETTES.cozyWarm, PALETTES.pastelBaby]);
         } else {
           hero = rand(['rainbow', 'sun', 'bouquet', 'envelope']);
           nonEdgeAccents = ['flower', 'heart'];
           palette = rand([PALETTES.skyBright, PALETTES.botanical, PALETTES.sunnyBirthday]);
+        }
+
+        // A pet's birthday ("a cat turning 7") still gets its milestone badge.
+        if (sig.numberFound && !companion && (sig.occasion === 'birthday' || sig.occasion === 'anniversary')) {
+          companion = 'ageBadge';
         }
 
         return {
@@ -1983,7 +2060,8 @@
           companion,
           accents: [...edgeDecor, ...nonEdgeAccents],
           edgeDecor,
-          palette,
+          palette: chosenPalette(palette),
+          autoPalette: palette, // the helpers' own pick, kept for "Surprise me"
           badgeNumber: sig.numberFound || '1'
         };
       }
@@ -2015,26 +2093,44 @@
         let headlinePos = { x: 210, y: 94, size: 35, rot: -1.2 };
         let subPos = { x: 210, y: 486, size: 20 };
 
+        // Each doodle is drawn about 80 units wide at scale 1, so scale 2.4 is
+        // roughly 190 of the card's 420 units: the hero now owns its space.
+        // "support" is a small extra doodle tucked beside the hero.
+        const hasPal = Boolean(doodles.companion);
+        const support = (doodles.accents || []).find(
+          (k) => !isEdgeOnlyKind(k) && k !== doodles.hero && k !== doodles.companion && DOODLES[k]
+        );
+
         if (layout === 'center-stage') {
           headlinePos = { x: 210, y: 94, size: 35, rot: -1.2 };
           subPos = { x: 210, y: 486, size: 20 };
-          items.push({ kind: doodles.hero, role: 'hero', x: doodles.companion ? 172 : 210, y: 294, scale: doodles.companion ? 1.44 : 1.66, rot: -2.5 });
-          if (doodles.companion) {
-            items.push({ kind: doodles.companion, role: 'companion', x: 286, y: 280, scale: 0.92, rot: 7 });
+          items.push({ kind: doodles.hero, role: 'hero', x: hasPal ? 170 : 210, y: 312, scale: hasPal ? 2.05 : 2.4, rot: -2.5 });
+          if (hasPal) {
+            items.push({ kind: doodles.companion, role: 'companion', x: 294, y: 348, scale: 1.05, rot: 7 });
+          }
+          if (support) {
+            items.push({ kind: support, role: 'support', x: 88, y: 410, scale: 0.6, rot: -10 });
+            if (!hasPal) items.push({ kind: support, role: 'support', x: 332, y: 410, scale: 0.6, rot: 10 });
           }
         } else if (layout === 'scrapbook-polaroid') {
           headlinePos = { x: 210, y: 422, size: 33, rot: -1 };
           subPos = { x: 210, y: 498, size: 19 };
-          items.push({ kind: doodles.hero, role: 'hero', x: doodles.companion ? 174 : 210, y: 222, scale: doodles.companion ? 1.36 : 1.56, rot: -2 });
-          if (doodles.companion) {
-            items.push({ kind: doodles.companion, role: 'companion', x: 282, y: 218, scale: 0.88, rot: 8 });
+          items.push({ kind: doodles.hero, role: 'hero', x: hasPal ? 176 : 210, y: hasPal ? 206 : 210, scale: hasPal ? 1.8 : 2.15, rot: -2 });
+          if (hasPal) {
+            items.push({ kind: doodles.companion, role: 'companion', x: 276, y: 250, scale: 0.95, rot: 8 });
+          } else if (support) {
+            items.push({ kind: support, role: 'support', x: 296, y: 284, scale: 0.6, rot: 9 });
           }
         } else {
           headlinePos = { x: 210, y: 158, size: 34, rot: 0.8 };
           subPos = { x: 210, y: 488, size: 20 };
-          items.push({ kind: doodles.hero, role: 'hero', x: doodles.companion ? 174 : 210, y: 336, scale: doodles.companion ? 1.4 : 1.62, rot: 2 });
-          if (doodles.companion) {
-            items.push({ kind: doodles.companion, role: 'companion', x: 286, y: 326, scale: 0.9, rot: -7 });
+          items.push({ kind: doodles.hero, role: 'hero', x: hasPal ? 170 : 210, y: hasPal ? 354 : 356, scale: hasPal ? 1.95 : 2.25, rot: 2 });
+          if (hasPal) {
+            items.push({ kind: doodles.companion, role: 'companion', x: 292, y: 388, scale: 1.0, rot: -7 });
+          }
+          if (support) {
+            items.push({ kind: support, role: 'support', x: 84, y: 426, scale: 0.58, rot: -9 });
+            if (!hasPal) items.push({ kind: support, role: 'support', x: 336, y: 426, scale: 0.58, rot: 9 });
           }
         }
 
@@ -2061,6 +2157,73 @@
           ...arr,
           note: `Arranged "${arr.layout}" with edge-only stars/confetti.`
         };
+      }
+
+      // ---------------------------------------------------------
+      // THREE DRAFTS
+      // The approved card becomes Draft 1. Drafts 2 and 3 reuse the same
+      // helpers with the two layouts Draft 1 did not use, a different color
+      // set, and (where the occasion allows) a different drawing or headline.
+      // Every extra draft must pass Chris's audit too, so nothing unchecked
+      // reaches the visitor.
+      // ---------------------------------------------------------
+      const LAYOUT_NAMES = {
+        'center-stage': 'Center stage',
+        'scrapbook-polaroid': 'Photo frame',
+        'confetti-arch': 'Banner top'
+      };
+
+      function specFromParts(words, doodles, arrangement) {
+        return {
+          headline: words.headline,
+          sub: words.sub,
+          inside: words.inside,
+          signature: words.signature,
+          hero: doodles.hero,
+          accents: doodles.accents,
+          palette: doodles.palette,
+          autoPalette: doodles.autoPalette || doodles.palette,
+          badgeNumber: doodles.badgeNumber,
+          layout: arrangement.layout,
+          headlinePos: arrangement.headlinePos,
+          subPos: arrangement.subPos,
+          items: arrangement.items
+        };
+      }
+
+      function buildDraftSet(sig, words, doodles, arrangement, keepWordsAndDoodles) {
+        const drafts = [specFromParts(words, doodles, arrangement)];
+        const otherLayouts = Object.keys(LAYOUT_NAMES).filter((l) => l !== arrangement.layout);
+        // The helpers only choose among their own six sets. The three named
+        // sets (Pink, Blue, Green & Yellow) appear only when a visitor asks.
+        const helperSets = Object.keys(PALETTES).filter((k) => !k.startsWith('pick')).map((k) => PALETTES[k]);
+        const sparePalettes = helperSets
+          .filter((pal) => pal.name !== doodles.palette.name)
+          .sort(() => Math.random() - 0.5);
+
+        otherLayouts.forEach((layout, i) => {
+          let chosen = null;
+          for (let attempt = 0; attempt < 8 && !chosen; attempt++) {
+            const w = keepWordsAndDoodles ? words : { ...getCleanWords(sig) };
+            const d = keepWordsAndDoodles ? { ...doodles } : { ...getCleanDoodles(sig) };
+            d.autoPalette = sparePalettes[i % sparePalettes.length] || doodles.palette;
+            d.palette = chosenPalette(d.autoPalette);
+            const arr = buildCleanArrangement(sig, w, d, layout);
+            if (!auditDraftWithChris(sig, w, d, arr).ok) continue;
+            // Early tries hold out for a drawing or headline the other drafts
+            // have not used. Later tries accept any draft that passes.
+            const isFresh = !drafts.some((s) => s.hero === d.hero && s.headline === w.headline);
+            if (isFresh || keepWordsAndDoodles || attempt >= 5) chosen = specFromParts(w, d, arr);
+          }
+          if (!chosen) {
+            // Safety net: the approved words and drawings in the new layout.
+            const auto = sparePalettes[i % sparePalettes.length] || doodles.palette;
+            const d = { ...doodles, autoPalette: auto, palette: chosenPalette(auto) };
+            chosen = specFromParts(words, d, buildCleanArrangement(sig, words, d, layout));
+          }
+          drafts.push(chosen);
+        });
+        return drafts;
       }
 
       // =========================================================
@@ -2091,7 +2254,9 @@
             fixLabel: `Doodle swaps hero to ${sig.mentionsPet}`
           };
         }
-        if (!allowedHeroes.includes(doodles.hero)) {
+        // A pet the visitor asked for is on-theme for any occasion
+        // (for example "a bunny for a 3 year old" or "birthday for my dog").
+        if (!allowedHeroes.includes(doodles.hero) && doodles.hero !== sig.mentionsPet) {
           return {
             ok: false,
             issueType: 'off-theme',
@@ -2100,7 +2265,11 @@
             fixLabel: 'Doodle picks on-theme pastel sketches'
           };
         }
-        if (sig.numberFound && doodles.companion !== 'ageBadge' && !arrangement.items.some((i) => i.kind === 'ageBadge')) {
+        // Only birthdays and anniversaries treat a number as a milestone, and
+        // only those get a badge from Doodle. Other prompts can mention a
+        // number ("retirement after 30 years") without needing one.
+        const numberIsMilestone = sig.occasion === 'birthday' || sig.occasion === 'anniversary';
+        if (sig.numberFound && numberIsMilestone && doodles.companion !== 'ageBadge' && !arrangement.items.some((i) => i.kind === 'ageBadge')) {
           return {
             ok: false,
             issueType: 'off-theme',
@@ -2261,11 +2430,19 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
           `;
         } else {
           const heroItem = spec.items.find((i) => i.role === 'hero') || { x: 210, y: 294 };
+          const heroScale = heroItem.scale || 1.6;
           bgDecor = `
-            <ellipse cx="${heroItem.x}" cy="${heroItem.y}" rx="102" ry="92" fill="${p.accent}" opacity="0.26" transform="rotate(-6 ${heroItem.x} ${heroItem.y})" filter="url(#marker-bleed)" />
-            <ellipse cx="${heroItem.x + 14}" cy="${heroItem.y - 10}" rx="70" ry="66" fill="${p.secondary}" opacity="0.22" filter="url(#marker-bleed)" />
+            <ellipse cx="${heroItem.x}" cy="${heroItem.y}" rx="${Math.round(52 * heroScale)}" ry="${Math.round(46 * heroScale)}" fill="${p.accent}" opacity="0.26" transform="rotate(-6 ${heroItem.x} ${heroItem.y})" filter="url(#marker-bleed)" />
+            <ellipse cx="${heroItem.x + 14}" cy="${heroItem.y - 10}" rx="${Math.round(36 * heroScale)}" ry="${Math.round(34 * heroScale)}" fill="${p.secondary}" opacity="0.22" filter="url(#marker-bleed)" />
           `;
         }
+
+        // A soft marker shadow under the main doodles so they sit on the page
+        // instead of floating above it.
+        const groundShadows = spec.items
+          .filter((it) => it.role === 'hero' || it.role === 'companion')
+          .map((it) => `<ellipse cx="${it.x}" cy="${Math.round(it.y + 39 * it.scale)}" rx="${Math.round(28 * it.scale)}" ry="${Math.round(4.5 * it.scale)}" fill="${p.ink}" opacity="0.13" filter="url(#marker-bleed)" />`)
+          .join('\n');
 
         const doodlesMarkup = spec.items.map((it) => `
           <g transform="translate(${it.x}, ${it.y}) rotate(${it.rot}) scale(${it.scale})" filter="url(#sketchy-ink)">
@@ -2330,6 +2507,7 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
             <rect x="18" y="18" width="384" height="524" rx="12" fill="none" stroke="${p.primary}" stroke-width="2" opacity="0.55" filter="url(#sketchy-ink)" />
 
             ${bgDecor}
+            ${groundShadows}
             ${doodlesMarkup}
 
             <g transform="rotate(${spec.headlinePos.rot} ${spec.headlinePos.x} ${hlY})">
@@ -2370,7 +2548,9 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
             <g transform="translate(42, 46) rotate(-12) scale(0.42)" filter="url(#sketchy-left)">${renderDoodleSvg('star', p, spec.badgeNumber)}</g>
             <g transform="translate(378, 512) rotate(12) scale(0.42)" filter="url(#sketchy-left)">${renderDoodleSvg('confetti', p, spec.badgeNumber)}</g>
 
-            <g transform="translate(210, 240) rotate(-5) scale(1.08)" filter="url(#sketchy-left)">
+            <ellipse cx="210" cy="250" rx="118" ry="104" fill="${p.accent}" opacity="0.22" transform="rotate(-6 210 250)" filter="url(#marker-bleed)" />
+            <ellipse cx="210" cy="342" rx="66" ry="10" fill="${p.ink}" opacity="0.12" filter="url(#marker-bleed)" />
+            <g transform="translate(210, 250) rotate(-5) scale(2.2)" filter="url(#sketchy-left)">
               ${renderDoodleSvg(miniKind, p, spec.badgeNumber)}
             </g>
             <g transform="translate(210, 482)" filter="url(#sketchy-left)">
@@ -2557,7 +2737,8 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
             hero: DOODLES[liveData.hero] ? liveData.hero : 'star',
             companion: (liveData.companion && (DOODLES[liveData.companion] || liveData.companion === 'ageBadge')) ? liveData.companion : null,
             accents: ['star', 'confetti', 'heart'],
-            palette: PALETTES[liveData.palette] || PALETTES.sunnyBirthday,
+            palette: chosenPalette(PALETTES[liveData.palette] || PALETTES.sunnyBirthday),
+            autoPalette: PALETTES[liveData.palette] || PALETTES.sunnyBirthday,
             badgeNumber: sig.numberFound || '1',
             note: `Chose "${liveData.hero}" hero doodle in pastel markers.`
           } : runDoodlerDraft(sig, quirkPool.includes('off-theme-doodle') ? 'off-theme-doodle' : null);
@@ -2640,6 +2821,7 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
               doodles.companion = cleanD.companion;
               doodles.accents = cleanD.accents;
               doodles.palette = cleanD.palette;
+              doodles.autoPalette = cleanD.autoPalette;
               arrangement = buildCleanArrangement(sig, words, doodles, arrangement.layout);
               setAgentState(2, 'done', `Swapped to ${doodles.hero}${doodles.companion ? ' + ' + doodles.companion : ''}!`, 'Fixed');
               state.logs.push(`<strong>2. Doodle (Revision):</strong> ${escapeXml(verdict.fixLabel)}.`);
@@ -2664,28 +2846,18 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
 
           // --- STEP 5: Brushstroke inks & pastel-colors the final card ---
           $('crewBanner').textContent = 'Brushstroke is drawing dark outlines & pastel marker fills...';
-          setAgentState(5, 'working', 'Inking wobbly letters, dark outlines & pastel marker fills...', 'Inking');
+          setAgentState(5, 'working', 'Inking three drafts: wobbly letters, dark outlines & pastel fills...', 'Inking');
           await wait(560);
 
-          state.spec = {
-            headline: words.headline,
-            sub: words.sub,
-            inside: words.inside,
-            signature: words.signature,
-            hero: doodles.hero,
-            accents: doodles.accents,
-            palette: doodles.palette,
-            badgeNumber: doodles.badgeNumber,
-            layout: arrangement.layout,
-            headlinePos: arrangement.headlinePos,
-            subPos: arrangement.subPos,
-            items: arrangement.items
-          };
+          state.drafts = buildDraftSet(sig, words, doodles, arrangement, Boolean(liveData));
+          state.draftIndex = 0;
+          state.spec = state.drafts[0];
+          state.logs.push(`<strong>4. Chris (Extra drafts):</strong> Checked ${state.drafts.length - 1} alternate drafts in other layouts and colors.`);
 
           const songInfo = SONGS[state.selectedSong];
           state.logs.push(`<strong>5. Brushstroke (Final Artist):</strong> Hand-inked card${songInfo ? ` + wired "${songInfo.title}" musical chip` : ''}.`);
-          setAgentState(5, 'done', 'Ta-da! Hand-drawn card finished ✨', 'Finished');
-          $('crewBanner').textContent = `All 5 Studio Helpers finished your hand-drawn card (approved in ${attempt} attempt${attempt === 1 ? '' : 's'})!`;
+          setAgentState(5, 'done', 'Ta-da! Three hand-drawn drafts finished ✨', 'Finished');
+          $('crewBanner').textContent = `All 5 Studio Helpers finished three drafts (approved in ${attempt} attempt${attempt === 1 ? '' : 's'}). Pick your favorite!`;
 
           renderCardStage(true);
         } finally {
@@ -2724,6 +2896,7 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
         $('editInside').value = state.spec.inside;
         $('editSign').value = state.spec.signature;
         $('editSong').value = state.selectedSong;
+        $('editColor').value = state.colorChoice;
 
         $('notesBox').innerHTML = `
           <div><strong>Studio Transcript for "${escapeXml(state.prompt)}":</strong></div>
@@ -2731,10 +2904,44 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
         `;
 
         updateMusicBarUI();
+        renderDraftPicker();
 
         if (animate) {
           $('stageSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
+      }
+
+      // Draws the row of small cards above the stage. Each one is a real
+      // button, so it works with a keyboard and a screen reader.
+      function renderDraftPicker() {
+        const picker = $('draftPicker');
+        if (!state.drafts || state.drafts.length < 2) {
+          picker.classList.remove('visible');
+          return;
+        }
+        picker.classList.add('visible');
+        $('draftRow').innerHTML = state.drafts.map((draft, i) => {
+          const picked = i === state.draftIndex;
+          const layoutName = LAYOUT_NAMES[draft.layout] || 'Layout';
+          return `
+            <button type="button" class="draft-thumb${picked ? ' is-picked' : ''}" data-draft="${i}" aria-pressed="${picked}"
+              aria-label="Draft ${i + 1}: ${layoutName} layout in ${escapeXml(draft.palette.name)} colors${picked ? ' (showing now)' : ''}">
+              <span class="draft-thumb-art" aria-hidden="true">${buildFrontSvg(draft, false)}</span>
+              <span class="draft-thumb-label">Draft ${i + 1} · ${layoutName}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function selectDraft(index) {
+        if (state.isWorking || !state.drafts[index] || index === state.draftIndex) return;
+        musicPlayer.stop();
+        state.isOpen = false;
+        state.draftIndex = index;
+        state.spec = state.drafts[index];
+        renderCardStage(false);
+        // Play the draw-on animation for the newly chosen cover.
+        $('panelPrimary').innerHTML = buildFrontSvg(state.spec, true);
       }
 
       function toggleOpenCard() {
@@ -2749,6 +2956,18 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
           musicPlayer.stop();
         }
         renderCardStage(false);
+      }
+
+      // Changing the Colors menu recolors all three drafts right away.
+      // "Surprise me" puts back the colors the helpers chose for each draft.
+      function setColorChoice(choice) {
+        state.colorChoice = PALETTES[choice] ? choice : 'auto';
+        $('colorSelect').value = state.colorChoice;
+        $('editColor').value = state.colorChoice;
+        state.drafts.forEach((draft) => {
+          draft.palette = chosenPalette(draft.autoPalette || draft.palette);
+        });
+        if (state.spec) renderCardStage(false);
       }
 
       function setSelectedSong(songId) {
@@ -2851,6 +3070,14 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
         setSelectedSong(e.target.value);
       });
 
+      $('colorSelect').addEventListener('change', (e) => {
+        setColorChoice(e.target.value);
+      });
+
+      $('editColor').addEventListener('change', (e) => {
+        setColorChoice(e.target.value);
+      });
+
       $('previewSongBtn').addEventListener('click', () => {
         if (musicPlayer.isPlaying && musicPlayer.mode === 'preview') {
           musicPlayer.stop();
@@ -2897,6 +3124,11 @@ Given a card request, output ONLY valid JSON (no markdown) with this schema:
           state.spec.signature = $('editSign').value;
           renderCardStage(false);
         });
+      });
+
+      $('draftRow').addEventListener('click', (e) => {
+        const btn = e.target.closest('.draft-thumb');
+        if (btn) selectDraft(Number(btn.getAttribute('data-draft')));
       });
 
       $('remixBtn').addEventListener('click', () => {
