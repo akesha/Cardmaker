@@ -1158,7 +1158,10 @@
             return;
           }
 
-          const audio = new Audio('songs/' + songId + '.mp3');
+                    const FILE_START = 'ElevenLabs_audio_elevenlabs-music-v2-5_Instrumental on_2026-12-31T14_56_';
+          const SONG_FILES = { birthday: '56', twinkle: '19', sunny: '37', waltz: '40', garden: '30' };
+          this.ensureContext();
+          const audio = new Audio('songs/' + encodeURIComponent(FILE_START + SONG_FILES[songId] + '.mp3'));
           const playSeconds = mode === 'preview' ? 12 : 25;
           const useChimes = () => {
             if (this.audio !== audio) return;   // already stopped or replaced
