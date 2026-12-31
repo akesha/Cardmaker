@@ -2005,10 +2005,21 @@
           hero = 'trophy';
           nonEdgeAccents = ['balloons', 'partyhat'];
           palette = PALETTES.sunnyBirthday;
+        } else if (sig.occasion === 'sorry') {
+          // Without this case, "sorry" cards fell through to the general
+          // drawings below, which Chris then rejected as off-theme.
+          hero = rand(['heart', 'envelope', 'flower']);
+          nonEdgeAccents = ['flower', 'heart'];
+          palette = rand([PALETTES.cozyWarm, PALETTES.pastelBaby]);
         } else {
           hero = rand(['rainbow', 'sun', 'bouquet', 'envelope']);
           nonEdgeAccents = ['flower', 'heart'];
           palette = rand([PALETTES.skyBright, PALETTES.botanical, PALETTES.sunnyBirthday]);
+        }
+
+        // A pet's birthday ("a cat turning 7") still gets its milestone badge.
+        if (sig.numberFound && !companion && (sig.occasion === 'birthday' || sig.occasion === 'anniversary')) {
+          companion = 'ageBadge';
         }
 
         return {
@@ -2203,7 +2214,9 @@
             fixLabel: `Doodle swaps hero to ${sig.mentionsPet}`
           };
         }
-        if (!allowedHeroes.includes(doodles.hero)) {
+        // A pet the visitor asked for is on-theme for any occasion
+        // (for example "a bunny for a 3 year old" or "birthday for my dog").
+        if (!allowedHeroes.includes(doodles.hero) && doodles.hero !== sig.mentionsPet) {
           return {
             ok: false,
             issueType: 'off-theme',
@@ -2212,7 +2225,11 @@
             fixLabel: 'Doodle picks on-theme pastel sketches'
           };
         }
-        if (sig.numberFound && doodles.companion !== 'ageBadge' && !arrangement.items.some((i) => i.kind === 'ageBadge')) {
+        // Only birthdays and anniversaries treat a number as a milestone, and
+        // only those get a badge from Doodle. Other prompts can mention a
+        // number ("retirement after 30 years") without needing one.
+        const numberIsMilestone = sig.occasion === 'birthday' || sig.occasion === 'anniversary';
+        if (sig.numberFound && numberIsMilestone && doodles.companion !== 'ageBadge' && !arrangement.items.some((i) => i.kind === 'ageBadge')) {
           return {
             ok: false,
             issueType: 'off-theme',
