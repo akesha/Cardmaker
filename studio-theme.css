@@ -16,6 +16,8 @@
 
   html {
     --lb-bg: #f1ebe0;            /* Letterbloom "Linen" background */
+    --lb-sky-high: #bfdff5;      /* sky at the top of the window */
+    --lb-sky-low: #e8f4fb;       /* paler sky near the bottom */
     --lb-paper: #fbf7ef;
     --lb-ink: #1e1b18;
     --lb-soft: #6b645a;
@@ -35,10 +37,8 @@
   /* ---------- page field ---------- */
 
   html body {
-    background-color: var(--lb-bg);
-    background-image:
-      radial-gradient(1100px 620px at 12% -10%, rgba(255, 211, 194, 0.55), transparent 62%),
-      radial-gradient(900px 560px at 100% 0%, rgba(246, 231, 184, 0.5), transparent 60%);
+    background-color: var(--lb-sky-low);
+    background-image: linear-gradient(180deg, var(--lb-sky-high) 0%, var(--lb-sky-low) 70%);
     background-size: auto;
     background-position: 0 0;
     background-attachment: fixed;
@@ -52,6 +52,77 @@
 
   html .studio-shell {
     max-width: 1040px;
+  }
+
+  /* ---------- sky: drifting clouds + falling leaves ----------
+     Three decorative layers sit behind the page (z-index: -1) and ignore
+     the mouse (pointer-events: none). Each one is a repeating SVG tile on a
+     box that is one tile bigger than the window. The animation slides the
+     box by exactly one tile, so the loop has no visible seam.
+     To tune: opacity = how visible, animation seconds = how fast. */
+
+  html body::before,
+  html body::after,
+  html::after {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  /* clouds: drift right to left, one 1600px tile every 150s */
+  html body::before {
+    top: 0;
+    left: 0;
+    width: calc(100% + 1600px);
+    height: 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='560' viewBox='0 0 1600 560'%3E%3Cg fill='%23ffffff'%3E%3Cg transform='translate(60 40) scale(1.5)' opacity='0.8'%3E%3Cellipse cx='70' cy='62' rx='70' ry='26'/%3E%3Cellipse cx='150' cy='58' rx='80' ry='30'/%3E%3Cellipse cx='105' cy='36' rx='48' ry='32'/%3E%3Cellipse cx='165' cy='34' rx='38' ry='24'/%3E%3C/g%3E%3Cg transform='translate(620 150) scale(1.0)' opacity='0.6'%3E%3Cellipse cx='70' cy='62' rx='70' ry='26'/%3E%3Cellipse cx='150' cy='58' rx='80' ry='30'/%3E%3Cellipse cx='105' cy='36' rx='48' ry='32'/%3E%3Cellipse cx='165' cy='34' rx='38' ry='24'/%3E%3C/g%3E%3Cg transform='translate(1040 30) scale(1.2)' opacity='0.7'%3E%3Cellipse cx='70' cy='62' rx='70' ry='26'/%3E%3Cellipse cx='150' cy='58' rx='80' ry='30'/%3E%3Cellipse cx='105' cy='36' rx='48' ry='32'/%3E%3Cellipse cx='165' cy='34' rx='38' ry='24'/%3E%3C/g%3E%3Cg transform='translate(1330 290) scale(0.8)' opacity='0.5'%3E%3Cellipse cx='70' cy='62' rx='70' ry='26'/%3E%3Cellipse cx='150' cy='58' rx='80' ry='30'/%3E%3Cellipse cx='105' cy='36' rx='48' ry='32'/%3E%3Cellipse cx='165' cy='34' rx='38' ry='24'/%3E%3C/g%3E%3Cg transform='translate(330 360) scale(0.9)' opacity='0.5'%3E%3Cellipse cx='70' cy='62' rx='70' ry='26'/%3E%3Cellipse cx='150' cy='58' rx='80' ry='30'/%3E%3Cellipse cx='105' cy='36' rx='48' ry='32'/%3E%3Cellipse cx='165' cy='34' rx='38' ry='24'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-position: 0 24px;
+    opacity: 0.75;
+    animation: gcs-sky-clouds 150s linear infinite;
+  }
+
+  /* leaves, near layer: fall one 900px tile every 42s, sway 7s */
+  html body::after {
+    top: -900px;
+    left: -30px;
+    right: -30px;
+    height: calc(100% + 900px);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='900' viewBox='0 0 720 900'%3E%3Cg transform='translate(90 120) rotate(35) scale(1.0)'%3E%3Cpath d='M0 -11 C7 -7 9 2 0 11 C-9 2 -7 -7 0 -11 Z' fill='%237fa56a'/%3E%3Cpath d='M0 -8 L0 13' stroke='%237fa56a' stroke-width='1' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3Cg transform='translate(430 60) rotate(-50) scale(0.85)'%3E%3Cpath d='M0 -11 C7 -7 9 2 0 11 C-9 2 -7 -7 0 -11 Z' fill='%23d8a84a'/%3E%3Cpath d='M0 -8 L0 13' stroke='%23d8a84a' stroke-width='1' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3Cg transform='translate(610 380) rotate(110) scale(1.1)'%3E%3Cpath d='M0 -11 C7 -7 9 2 0 11 C-9 2 -7 -7 0 -11 Z' fill='%239dbb7c'/%3E%3Cpath d='M0 -8 L0 13' stroke='%239dbb7c' stroke-width='1' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3Cg transform='translate(250 520) rotate(-20) scale(0.9)'%3E%3Cpath d='M0 -11 C7 -7 9 2 0 11 C-9 2 -7 -7 0 -11 Z' fill='%23c98552'/%3E%3Cpath d='M0 -8 L0 13' stroke='%23c98552' stroke-width='1' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3Cg transform='translate(520 760) rotate(70) scale(0.8)'%3E%3Cpath d='M0 -11 C7 -7 9 2 0 11 C-9 2 -7 -7 0 -11 Z' fill='%237fa56a'/%3E%3Cpath d='M0 -8 L0 13' stroke='%237fa56a' stroke-width='1' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 720px 900px;
+    opacity: 0.5;
+    animation: gcs-sky-fall-a 42s linear infinite, gcs-sky-sway 7s ease-in-out infinite alternate;
+  }
+
+  /* leaves, far layer: smaller, slower, swaying out of step with the near one */
+  html::after {
+    top: -760px;
+    left: -30px;
+    right: -30px;
+    height: calc(100% + 760px);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='760' viewBox='0 0 560 760'%3E%3Cg transform='translate(140 90) rotate(-65) scale(0.7)'%3E%3Cpath d='M0 -11 C7 -7 9 2 0 11 C-9 2 -7 -7 0 -11 Z' fill='%239dbb7c'/%3E%3Cpath d='M0 -8 L0 13' stroke='%239dbb7c' stroke-width='1' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3Cg transform='translate(420 300) rotate(25) scale(0.6)'%3E%3Cpath d='M0 -11 C7 -7 9 2 0 11 C-9 2 -7 -7 0 -11 Z' fill='%23d8a84a'/%3E%3Cpath d='M0 -8 L0 13' stroke='%23d8a84a' stroke-width='1' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3Cg transform='translate(70 470) rotate(130) scale(0.75)'%3E%3Cpath d='M0 -11 C7 -7 9 2 0 11 C-9 2 -7 -7 0 -11 Z' fill='%237fa56a'/%3E%3Cpath d='M0 -8 L0 13' stroke='%237fa56a' stroke-width='1' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3Cg transform='translate(330 640) rotate(-35) scale(0.65)'%3E%3Cpath d='M0 -11 C7 -7 9 2 0 11 C-9 2 -7 -7 0 -11 Z' fill='%239dbb7c'/%3E%3Cpath d='M0 -8 L0 13' stroke='%239dbb7c' stroke-width='1' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 560px 760px;
+    background-position: 210px 0;
+    opacity: 0.38;
+    animation: gcs-sky-fall-b 60s linear infinite, gcs-sky-sway 9s ease-in-out -4s infinite alternate;
+  }
+
+  /* "transform" carries the steady travel; the separate "translate" property
+     carries the side-to-side sway, so the two motions add together. */
+  @keyframes gcs-sky-clouds { to { transform: translate3d(-1600px, 0, 0); } }
+  @keyframes gcs-sky-fall-a { to { transform: translate3d(0, 900px, 0); } }
+  @keyframes gcs-sky-fall-b { to { transform: translate3d(0, 760px, 0); } }
+  @keyframes gcs-sky-sway { from { translate: -22px 0; } to { translate: 22px 0; } }
+
+  /* visitors who ask their device for less motion get a still sky */
+  @media (prefers-reduced-motion: reduce) {
+    html body::before,
+    html body::after,
+    html::after {
+      animation: none;
+    }
   }
 
   /* Interface text is DM Mono. The card artwork keeps its handwriting. */
@@ -110,7 +181,7 @@
     margin-top: 10px;
     font-size: 0.8rem;
     letter-spacing: 0.06em;
-    color: var(--lb-soft);
+    color: #544d45;              /* darker than --lb-soft: sits on the sky, 5.9:1 */
   }
   html .mode-pill {
     background: transparent;
